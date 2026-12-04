@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/MicahParks/keyfunc/v3"
@@ -99,11 +100,30 @@ type VerifierOptions struct {
 	// Audience, when set, must be among the token's aud. The authenticator
 	// puts the OAuth client id there, so a service pins it only when it
 	// accepts the tokens of one client.
+	//
+	// It may be a comma-separated list; a token passes when its aud holds
+	// any of them. First-party session tokens carry the authenticator's
+	// IDENTITY_AUDIENCE ("systicore"), OAuth tokens their client id, so a
+	// service answering both the web app and the mobile app pins e.g.
+	// "systicore,systicore_mobile". Blank entries are ignored.
 	Audience string
 }
 
+// ParseAudiences splits a comma-separated audience list, trimming blanks
+// and dropping empty entries; nil means "not checked".
+func ParseAudiences(audience string) []string {
+	var audiences []string
+	for _, entry := range strings.Split(audience, ",") {
+		if entry = strings.TrimSpace(entry); entry != "" {
+			audiences = append(audiences, entry)
+		}
+	}
+	return audiences
+}
+
 // Verifier checks access tokens: RS256 or ES256 signature, the pinned
-// issuer, the audience when one is set, and an expiry in the future.
+// issuer, one of the audiences when any is set, and an expiry in the
+// future.
 type Verifier struct {
 	keyfunc jwt.Keyfunc
 	options []jwt.ParserOption
@@ -119,8 +139,9 @@ func NewVerifier(o VerifierOptions) *Verifier {
 		jwt.WithIssuer(o.Issuer),
 		jwt.WithExpirationRequired(),
 	}
-	if o.Audience != "" {
-		options = append(options, jwt.WithAudience(o.Audience))
+	if audiences := ParseAudiences(o.Audience); len(audiences) > 0 {
+		// Any of them: jwt.WithAudience, unlike WithAllAudiences.
+		options = append(options, jwt.WithAudience(audiences...))
 	}
 	return &Verifier{keyfunc: o.Keyfunc, options: options, issuer: o.Issuer}
 }

@@ -93,6 +93,21 @@ func TestExtractToken(t *testing.T) {
 	}
 }
 
+func TestVerifierAudienceList(t *testing.T) {
+	for _, audience := range []string{"systicore_web", "systicore,systicore_web", " systicore_mobile , systicore_web ,"} {
+		if _, err := testVerifier(audience).Verify(sign(t, nil)); err != nil {
+			t.Errorf("audience %q: %v", audience, err)
+		}
+	}
+	firstParty := sign(t, func(c jwt.MapClaims) { c["aud"] = "systicore" })
+	if _, err := testVerifier("systicore,systicore_mobile").Verify(firstParty); err != nil {
+		t.Errorf("a first-party token (aud string) against a list: %v", err)
+	}
+	if got := ParseAudiences(" , "); got != nil {
+		t.Errorf("ParseAudiences(blank) = %v, want nil", got)
+	}
+}
+
 func TestVerifier(t *testing.T) {
 	claims, err := testVerifier("").Verify(sign(t, nil))
 	if err != nil {
@@ -115,6 +130,7 @@ func TestVerifier(t *testing.T) {
 		"no expiry":           {testVerifier(""), sign(t, func(c jwt.MapClaims) { delete(c, "exp") }), jwt.ErrTokenRequiredClaimMissing},
 		"expired":             {testVerifier(""), sign(t, func(c jwt.MapClaims) { c["exp"] = time.Now().Add(-time.Minute).Unix() }), jwt.ErrTokenExpired},
 		"pinned audience":     {testVerifier("systicore_mobile"), sign(t, nil), jwt.ErrTokenInvalidAudience},
+		"no listed audience":  {testVerifier("systicore, systicore_mobile"), sign(t, nil), jwt.ErrTokenInvalidAudience},
 		"HS256 alg confusion": {testVerifier(""), hs256, jwt.ErrTokenSignatureInvalid},
 		"no keys":             {NewVerifier(VerifierOptions{Issuer: testIssuer}), sign(t, nil), ErrNoKeys},
 		"no issuer pinned":    {NewVerifier(VerifierOptions{Keyfunc: testKeyfunc}), sign(t, nil), ErrNoIssuer},

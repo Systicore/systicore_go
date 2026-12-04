@@ -533,6 +533,16 @@ on `server.Requests()` (decoded body, headers). `NewStatusServer` and
 
 ## Changelog
 
+### v0.5.0 — unreleased
+
+- `authn.VerifierOptions.Audience` takes a comma-separated list; a token
+  passes when its `aud` holds any of them (`authn.ParseAudiences` splits
+  it). A service answering both first-party session tokens (aud
+  `systicore`) and an OAuth client's (aud = the client id) pins
+  `"systicore,systicore_mobile"`. A single value works as before. This is
+  what systicore_core_backend and systicore_projects_backend need to move
+  their token check onto `authn`.
+
 ### v0.4.1 — 2026-12-04
 
 Patch release of the root; the adapters stay at `v0.4.1` (they do not
@@ -677,4 +687,5 @@ it through the module proxy and the order matters:
 
 A release that changes only an adapter skips steps 1 and 2.
 
-No release is pending.
+The pending release is `v0.5.0` of the root (steps 1 and 4); the
+adapters do not use `authn`, so they stay.
