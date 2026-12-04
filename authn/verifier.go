@@ -145,14 +145,22 @@ func (v *Verifier) Verify(raw string) (*Claims, error) {
 // at most every five minutes when a token names a key id it lacks, which
 // is how a rotated key arrives.
 //
+// It fails when the first fetch does, or brings no key: a server that
+// started with no keys would answer every token 401 until the hourly
+// refresh (a 404 from the proxy while the authenticator is still starting
+// looks just like that). The caller decides whether to wait and try
+// again or to stop the boot.
+//
 // ctx is the server's lifetime: it ends the refresh, so pass the context
 // main cancels on shutdown. A boot timeout there would stop the refresh
 // seconds after start and keep a withdrawn key trusted until the next
 // restart. The first fetch, and each refresh, is bounded by timeout
 // instead. Refresh failures are logged on zerolog.Ctx(ctx).
 func FetchJWKS(ctx context.Context, url string, timeout time.Duration) (jwt.Keyfunc, error) {
+	returnFirstError := false
 	k, err := keyfunc.NewDefaultOverrideCtx(ctx, []string{url}, keyfunc.Override{
-		HTTPTimeout: timeout,
+		HTTPTimeout:               timeout,
+		NoErrorReturnFirstHTTPReq: &returnFirstError,
 		RefreshErrorHandlerFunc: func(u string) func(context.Context, error) {
 			return func(ctx context.Context, err error) {
 				zerolog.Ctx(ctx).Warn().Err(err).Str("url", u).Msg("JWKS refresh failed; keeping the keys already loaded")
@@ -161,6 +169,13 @@ func FetchJWKS(ctx context.Context, url string, timeout time.Duration) (jwt.Keyf
 	})
 	if err != nil {
 		return nil, fmt.Errorf("authn: load JWKS from %s: %w", url, err)
+	}
+	keys, err := k.Storage().KeyReadAll(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("authn: read JWKS from %s: %w", url, err)
+	}
+	if len(keys) == 0 {
+		return nil, fmt.Errorf("authn: load JWKS from %s: %w", url, ErrNoKeys)
 	}
 	return k.Keyfunc, nil
 }
