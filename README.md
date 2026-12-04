@@ -44,16 +44,16 @@ Rules that keep it usable everywhere:
 
 Three modules, three tag series, all semver:
 
-| Module | Released | Next (see [Changelog](#changelog)) |
-|---|---|---|
-| root | `v0.4.0` | — |
-| fiberv3 | `fiberv3/v0.4.0` | `fiberv3/v0.4.1` |
-| fiberv2 | `fiberv2/v0.4.0` | `fiberv2/v0.4.1` |
+| Module | Released (see [Changelog](#changelog)) |
+|---|---|
+| root | `v0.4.1` |
+| fiberv3 | `fiberv3/v0.4.1` |
+| fiberv2 | `fiberv2/v0.4.1` |
 
 Consumers, once published (see [Releasing](#releasing)):
 
 ```bash
-go get github.com/Systicore/systicore_go@v0.4.0
+go get github.com/Systicore/systicore_go@v0.4.1
 go get github.com/Systicore/systicore_go/fiberv3@v0.4.1   # Fiber v3 services
 go get github.com/Systicore/systicore_go/fiberv2@v0.4.1   # Fiber v2 services
 ```
@@ -533,7 +533,22 @@ on `server.Requests()` (decoded body, headers). `NewStatusServer` and
 
 ## Changelog
 
-### fiberv3/v0.4.1, fiberv2/v0.4.1 — unreleased
+### v0.4.1 — 2026-12-04
+
+Patch release of the root; the adapters stay at `v0.4.1` (they do not
+use `authn` and require the root at `v0.4.0`, which a consumer's own
+`v0.4.1` requirement overrides).
+
+- `authn.FetchJWKS` fails when the first fetch does, or brings no key
+  (`ErrNoKeys`). keyfunc's default swallowed the first fetch's error and
+  started with an empty set, so a server that booted while the
+  authenticator was still starting (a 404 from the proxy, a refused
+  connection) answered every token 401 until the hourly refresh. Every
+  caller already treated a `FetchJWKS` error as fatal outside development:
+  now such a server exits (and is restarted) or waits, instead of running
+  without keys.
+
+### fiberv3/v0.4.1, fiberv2/v0.4.1 — 2026-10-30
 
 Patch releases of the adapters only; the root stays at `v0.4.0`.
 
@@ -662,12 +677,4 @@ it through the module proxy and the order matters:
 
 A release that changes only an adapter skips steps 1 and 2.
 
-The pending release is adapter-only: both adapters already require the
-published root `v0.4.0`, so steps 3 and 4 on the merged commit:
-
-```bash
-git tag fiberv3/v0.4.1 && git tag fiberv2/v0.4.1
-git push origin fiberv3/v0.4.1 fiberv2/v0.4.1
-GOWORK=off go list -m github.com/Systicore/systicore_go/fiberv3@v0.4.1 \
-    github.com/Systicore/systicore_go/fiberv2@v0.4.1
-```
+No release is pending.
