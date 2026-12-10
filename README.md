@@ -15,6 +15,7 @@ systicore_go/                  module github.com/Systicore/systicore_go       �
 ├── serviceauth/grpcauth/      the same for gRPC: server interceptors, per-RPC credentials
 ├── report/                    client of the systicore_reports backend (error reports from services)
 ├── report/reporttest/         fake ingest endpoint for tests
+├── image/                     in-memory resize, cover crop and re-encode (golang.org/x/image)
 ├── fiberv3/                   module github.com/Systicore/systicore_go/fiberv3  ← Fiber v3 adapters
 ├── fiberv2/                   module github.com/Systicore/systicore_go/fiberv2  ← Fiber v2 adapters
 └── go.work                    local dev only
@@ -46,14 +47,14 @@ Three modules, three tag series, all semver:
 
 | Module | Released (see [Changelog](#changelog)) |
 |---|---|
-| root | `v0.4.1` |
+| root | `v0.5.0` |
 | fiberv3 | `fiberv3/v0.4.1` |
 | fiberv2 | `fiberv2/v0.4.1` |
 
 Consumers, once published (see [Releasing](#releasing)):
 
 ```bash
-go get github.com/Systicore/systicore_go@v0.4.1
+go get github.com/Systicore/systicore_go@v0.5.0
 go get github.com/Systicore/systicore_go/fiberv3@v0.4.1   # Fiber v3 services
 go get github.com/Systicore/systicore_go/fiberv2@v0.4.1   # Fiber v2 services
 ```
@@ -64,7 +65,7 @@ These are the versions this README documents. Use the adapters at
 so they build only when the consumer itself requires the root at
 `v0.2.0` or later (see [Changelog](#changelog)). `authn`, `serviceauth`
 and `httpx` need the root at `v0.2.0`, the token `permissions` claim
-`v0.4.0`; `WrittenServerErrors` needs the adapters at `v0.2.0` or later;
+`v0.4.0`, a comma-separated `Audience` `v0.5.0`, `image` `v0.6.0`; `WrittenServerErrors` needs the adapters at `v0.2.0` or later;
 everything else works from `v0.1.0`.
 
 The module path is case-sensitive: `github.com/Systicore/...` with a
@@ -531,9 +532,37 @@ does not count as a capture for the Fiber adapters.
 on `server.Requests()` (decoded body, headers). `NewStatusServer` and
 `NewScriptedServer` script 401 / 429 / 5xx answers.
 
+## image
+
+In-memory image work for upload handlers and thumbnail jobs. It takes and
+returns bytes or `image.Image` and never touches the filesystem, so the
+caller's storage (local disk, S3, R2) stays the caller's. Importing it
+registers the GIF, JPEG, PNG, BMP and TIFF decoders with `image.Decode`.
+
+| | |
+|---|---|
+| `FitImageToSquare`, `FitImageToHeight`, `FitImageToWidth` | shrink to fit a box or one edge, aspect ratio kept; a smaller image comes back unchanged |
+| `FillImage(img, w, h)` | cover thumbnail: scale to cover `w`×`h`, crop the overflow evenly, exactly `w`×`h` |
+| `ResizeBytes(src, size, fit, quality)` | decode, fit, encode as JPEG (`quality` ≤ 0 → `DefaultJPEGQuality`); `size` ≤ 0 returns a copy of `src` |
+| `EncodeBytes(src, type, quality)` | re-encode as `JPG`, `PNG`, `GIF`, `BMP` or `TIF` |
+| `MimeForType(type)` | the MIME type for an `ImageType` |
+
+Resampling is Catmull-Rom from `golang.org/x/image/draw`, which replaced
+`github.com/disintegration/imaging` (GHSA-q7pp-wcgr-pffx, unmaintained, no
+fixed release). The API is the one systicore_projects_backend,
+systicore_authenticator_backend and tarp-crm_backend each carried a copy of,
+so moving onto it is an import change.
+
 ## Changelog
 
-### v0.5.0 — unreleased
+### v0.6.0 — unreleased
+
+- New package `image`, lifted from systicore_projects_backend: fit, cover
+  crop (`FillImage`), JPEG resize and re-encode of in-memory images on
+  `golang.org/x/image`. The root now requires `golang.org/x/image v0.47.0`;
+  only services that import `image` compile it.
+
+### v0.5.0 — 2026-12-05
 
 - `authn.VerifierOptions.Audience` takes a comma-separated list; a token
   passes when its `aud` holds any of them (`authn.ParseAudiences` splits
@@ -687,5 +716,5 @@ it through the module proxy and the order matters:
 
 A release that changes only an adapter skips steps 1 and 2.
 
-The pending release is `v0.5.0` of the root (steps 1 and 4); the
-adapters do not use `authn`, so they stay.
+The pending release is `v0.6.0` of the root (steps 1 and 4); the
+adapters do not use `image`, so they stay.
