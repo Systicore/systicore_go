@@ -561,7 +561,6 @@ so moving onto it is an import change.
 Minor release of the root; the adapters stay at `v0.4.1` (they do not
 use `image`).
 
-
 - New package `image`, lifted from systicore_projects_backend: fit, cover
   crop (`FillImage`), JPEG resize and re-encode of in-memory images on
   `golang.org/x/image`. The root now requires `golang.org/x/image v0.47.0`;
