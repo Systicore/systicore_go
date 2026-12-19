@@ -152,7 +152,7 @@ module: jwt, keyfunc and singleflight are compiled only where it is
 imported.
 
 ```go
-keys, err := authn.FetchJWKS(appCtx, cfg.Auth.IssuerURL+"/api/v1/oauth/jwks", 15*time.Second)
+keys, err := authn.WaitForJWKS(appCtx, cfg.Auth.IssuerURL+"/api/v1/oauth/jwks", 15*time.Second, 2*time.Minute)
 // development may boot on without it: every token then gets a 401
 verifier := authn.NewVerifier(authn.VerifierOptions{Keyfunc: keys, Issuer: cfg.Auth.IssuerURL})
 
@@ -169,6 +169,11 @@ r.Route("/api/v1", func(v1 chi.Router) {
   boot timeout: that stops the refresh seconds after start, and a key the
   authenticator withdraws stays trusted until the next restart. `timeout`
   bounds the first fetch and each refresh.
+- `WaitForJWKS(ctx, url, timeout, maxWait)`: `FetchJWKS` that retries the
+  first fetch for up to `maxWait`, for a boot that may come before the
+  authenticator's (a host restart starts every container at once). `0` is
+  a single attempt. Put a logger on `ctx` (`log.WithContext`) to see the
+  retries.
 - `Verifier`: RS256/ES256, the pinned issuer (required), the audience when
   set, an expiry in the future. The username comes from
   `preferred_username`, the claim the authenticator issues.
@@ -555,6 +560,15 @@ systicore_authenticator_backend and tarp-crm_backend each carried a copy of,
 so moving onto it is an import change.
 
 ## Changelog
+
+### v0.7.0 — unreleased
+
+Minor release of the root; the adapters stay at `v0.4.1`.
+
+- New `authn.WaitForJWKS`: `FetchJWKS` with a bounded retry of the first
+  fetch. After the 2026-12-19 host restart core, reports, nexus and
+  biharvideke exited and were restarted by Docker until the authenticator
+  was up; with it they wait instead.
 
 ### v0.6.0 — 2026-12-10
 
